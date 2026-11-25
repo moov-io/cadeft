@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Make the CLI `-validate` flag apply in parse mode, and return an error when `-mode build` is used without `-file`.
+- Fix the `-validate` flag help typo ("valdidation").
 - Fix the README write, stream and concurrency examples so they compile and validate.
 - Document installation, file fields, the CLI and the files in `sample_files/`.
 - Correct the credit total in `sample_files/CO14821.txt` from 72220 to 160146 so it matches the credit transactions.
