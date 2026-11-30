@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -121,4 +123,38 @@ func mustJSON(t *testing.T, v any) string {
 	b, err := json.Marshal(v)
 	require.NoError(t, err)
 	return string(b)
+}
+
+func TestGoBuildAndRunCLI(t *testing.T) {
+	tmp := t.TempDir()
+	bin := filepath.Join(tmp, "cadeft")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+
+	build := exec.Command("go", "build", "-o", bin, ".")
+	out, err := build.CombinedOutput()
+	require.NoError(t, err, "go build ./cmd/cadeft: %s", out)
+
+	help := exec.Command(bin, "-h")
+	helpOut, err := help.CombinedOutput()
+	require.NoError(t, err, "cadeft -h: %s", helpOut)
+	require.Contains(t, string(helpOut), "-mode")
+	require.Contains(t, string(helpOut), "apply validation to the file when building or parsing")
+
+	// parse a valid file and print JSON
+	file := testCreditFile(t, 420)
+	raw, err := file.Create()
+	require.NoError(t, err)
+	eftPath := writeTemp(t, "valid.eft", raw)
+	parse := exec.Command(bin, "-mode", "parse", "-validate", "-file", eftPath)
+	parseOut, err := parse.CombinedOutput()
+	require.NoError(t, err, "cadeft -mode parse: %s", parseOut)
+	require.Contains(t, string(parseOut), `"originator_id":"1234567890"`)
+
+	// build mode still requires -file
+	bad := exec.Command(bin, "-mode", "build")
+	badOut, err := bad.CombinedOutput()
+	require.Error(t, err)
+	require.Contains(t, string(badOut), "-file is required")
 }

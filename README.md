@@ -208,13 +208,13 @@ fmt.Printf("%s", serializedFile)
 
 ## Command line
 
-The `cmd` package is a small tool that converts an EFT file to JSON and JSON back to an EFT file. From a clone of this repository:
+The CLI is in `./cmd/cadeft`. It converts an EFT file to JSON and JSON back to an EFT file. This path does not change the library import path (`github.com/moov-io/cadeft`). From a clone of this repository:
 
 ```
-go build -o cadeft ./cmd
+go build -o cadeft ./cmd/cadeft
 ```
 
-`go install github.com/moov-io/cadeft/cmd@latest` also works. The installed binary is named `cmd` (the directory name).
+`make build` writes the binary to `./bin/cadeft`.
 
 ```
 # parse an EFT file and print JSON
@@ -228,6 +228,14 @@ go build -o cadeft ./cmd
 ```
 
 `-mode` must be `parse` or `build`. In parse mode, omit `-file` to read the EFT data from standard input. In build mode, `-file` is required and must point to a JSON file with `file_header`, `transactions` and optional `file_footer` keys. `-validate` runs `File.Validate()` in both parse and build modes.
+
+Install the CLI with:
+
+```
+go install github.com/moov-io/cadeft/cmd/cadeft@latest
+```
+
+That command installs a binary named `cadeft` from v1.2.0 onward. From a clone, `go build -o cadeft ./cmd/cadeft` and `make build` work on this branch.
 
 ## Project status
 
