@@ -1,3 +1,7 @@
+.PHONY: build
+build:
+	go build -o ./bin/cadeft ./cmd/cadeft
+
 .PHONY: check
 check:
 ifeq ($(OS),Windows_NT)
