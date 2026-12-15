@@ -78,6 +78,7 @@ func (f *File) Create() (string, error) {
 	if f.Header == nil {
 		return "", errors.New("file header is missing")
 	}
+	f.Header.recordCount = int64(currentLine)
 	serializedHeader, err := f.Header.buildHeader(currentLine)
 	if err != nil {
 		return "", err
