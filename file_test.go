@@ -1,6 +1,7 @@
 package cadeft
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -314,4 +315,23 @@ func TestValidateAllowsNilFooter(t *testing.T) {
 	f := newDebitFile(t, 1000)
 	require.Nil(t, f.Footer)
 	require.NoError(t, f.Validate())
+}
+
+func TestCreateHeaderRecordCountFromJSON(t *testing.T) {
+	// The record count is not in the JSON, but Logical Record Type A
+	// must still be written with a count of 000000001.
+	f := newDebitFile(t, 1000)
+	raw, err := json.Marshal(f)
+	require.NoError(t, err)
+
+	var decoded File
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+
+	out, err := decoded.Create()
+	require.NoError(t, err)
+	lines := strings.Split(out, "\n")
+	require.Len(t, lines, 3)
+	require.Equal(t, "A000000001", lines[0][:10])
+	require.Equal(t, "D000000002", lines[1][:10])
+	require.Equal(t, "Z000000003", lines[2][:10])
 }
