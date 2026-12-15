@@ -335,3 +335,27 @@ func TestCreateHeaderRecordCountFromJSON(t *testing.T) {
 	require.Equal(t, "D000000002", lines[1][:10])
 	require.Equal(t, "Z000000003", lines[2][:10])
 }
+
+func TestFileJSONRoundTrip(t *testing.T) {
+	date := time.Date(2023, 10, 2, 0, 0, 0, 0, time.UTC)
+	header := NewFileHeader("0000000001", 1, &date, 12345, "CAD")
+	txns := Transactions{
+		Ptr(NewCredit("450", 1000, &date, "123456789", "12345", "0000000000000012313213", "short name", "payee name", "someone", "000001231", "12345")),
+		Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "Short name", "payor name", "my long name", "123456789", "1111111")),
+		Ptr(NewCreditReverse("450", 1000, &date, "123456789", "12345", "0000000000000012313214", "short name", "payee name", "someone", "000001231", "12345", "0000000000000012313213")),
+		Ptr(NewDebitReverse("400", 1000, &date, "987654321", "1234", "0000000000000000012346", "Short name", "payor name", "my long name", "123456789", "1111111", "0000000000000000012345")),
+		Ptr(NewCreditReturn("905", 1000, &date, "000001231", "12345", "0000000000000012313215", "short name", "payee name", "someone", "123456789", "12345", "0000000000000012313213", WithStoredTransactionType("450"))),
+		Ptr(NewDebitReturn("905", 1000, &date, "123456789", "1111111", "0000000000000000012347", "Short name", "payor name", "my long name", "987654321", "1234", "0000000000000000012345", WithStoredTransactionType("400"))),
+	}
+	f := NewFile(header, txns)
+	_, err := f.Create()
+	require.NoError(t, err)
+
+	raw, err := json.Marshal(f)
+	require.NoError(t, err)
+
+	var decoded File
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+	require.Equal(t, f.Txns, decoded.Txns)
+	require.NoError(t, decoded.Validate())
+}
