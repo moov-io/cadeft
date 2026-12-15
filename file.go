@@ -391,6 +391,20 @@ func (f *Transactions) UnmarshalJSON(data []byte) error {
 				return err
 			}
 			*f = append(*f, &dr)
+		case string(CreditReverseRecord):
+			var cr CreditReverse
+			err = json.Unmarshal(jsonStr, &cr)
+			if err != nil {
+				return err
+			}
+			*f = append(*f, &cr)
+		case string(DebitReverseRecord):
+			var dr DebitReverse
+			err = json.Unmarshal(jsonStr, &dr)
+			if err != nil {
+				return err
+			}
+			*f = append(*f, &dr)
 		}
 	}
 	return nil
