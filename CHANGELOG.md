@@ -9,6 +9,7 @@
 - Move the CLI from `./cmd` to `./cmd/cadeft` so `go install github.com/moov-io/cadeft/cmd/cadeft@latest` installs a `cadeft` binary.
 - Write the A record with a logical record count of `000000001` when the header was decoded from JSON (as in `-mode build`); it was written as `000000000`.
 - Decode `E` and `F` (reversal) transactions from JSON. They were dropped, so `-mode build` wrote a file whose Z record counted reversals that were not in it.
+- Pad and cut fields by character, not byte, when writing. A name with accented letters (`HYDRO-QUÉBEC`) made the segment shorter than 240 characters, and `Reader` could not read the file back.
 
 See [GitHub Releases](https://github.com/moov-io/cadeft/releases) for v0.1.0 through v1.1.1.
 
