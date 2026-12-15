@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
 )
@@ -358,4 +359,32 @@ func TestFileJSONRoundTrip(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &decoded))
 	require.Equal(t, f.Txns, decoded.Txns)
 	require.NoError(t, decoded.Validate())
+}
+
+func TestCreateFileWithFrenchNames(t *testing.T) {
+	date := time.Date(2023, 10, 2, 0, 0, 0, 0, time.UTC)
+	header := NewFileHeader("0000000001", 1, &date, 12345, "CAD")
+	credit := Ptr(NewCredit("450", 1000, &date, "123456789", "12345", "0000000000000012313213", "HYDRO-QUÉBEC", "Hélène Tremblay", "SOCIÉTÉ DE TRANSPORT DE LAVAL", "000001231", "12345"))
+	debit := Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "SAQ", "François Bélanger", "SOCIÉTÉ DES ALCOOLS DU QUÉBEC", "123456789", "1111111"))
+	// six credits fill a C record, the debit is alone in a D record
+	f := NewFile(header, Transactions{credit, credit, credit, credit, credit, credit, debit})
+	require.NoError(t, f.Validate())
+	out, err := f.Create()
+	require.NoError(t, err)
+	for _, line := range strings.Split(out, "\n") {
+		require.Equal(t, maxLineLength, utf8.RuneCountInString(line), "record %s", line[:10])
+	}
+
+	read, err := NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	require.NoError(t, read.Validate())
+	credits := read.GetAllCredits()
+	require.Len(t, credits, 6)
+	for _, c := range credits {
+		require.Equal(t, *credit, c)
+	}
+	require.Equal(t, []Debit{*debit}, read.GetAllDebitTxns())
+
+	// a value longer than its field is cut to the field's number of characters
+	require.Equal(t, "SOCIÉTÉ DES ALCOOLS DU QUÉBEC ", abreviateStringToLength("SOCIÉTÉ DES ALCOOLS DU QUÉBEC INC", 30))
 }

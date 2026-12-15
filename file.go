@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hashicorp/go-multierror"
 )
@@ -227,7 +228,7 @@ func (f File) buildTxnEntries(txns []Transaction, recordHeader RecordHeader, cur
 			sb.WriteString("\n")
 			sb.WriteString(recordHeaderStr)
 			// pad txn with blanks to adhere to length requirement of MAX_LINE_LENGTH
-			blankPad := createFillerString(maxLineLength - txnSb.Len() - len(recordHeaderStr))
+			blankPad := createFillerString(maxLineLength - utf8.RuneCountInString(txnSb.String()) - len(recordHeaderStr))
 			txnSb.WriteString(blankPad)
 			sb.WriteString(txnSb.String())
 			txnSb.Reset()
@@ -246,7 +247,7 @@ func (f File) buildTxnEntries(txns []Transaction, recordHeader RecordHeader, cur
 		sb.WriteString(recordHeaderStr)
 		sb.WriteString(txnSb.String())
 		// write the filler to make the length of the line MAX_LINE_LENGTH
-		filler := createFillerString(maxLineLength - txnSb.Len() - len(recordHeaderStr))
+		filler := createFillerString(maxLineLength - utf8.RuneCountInString(txnSb.String()) - len(recordHeaderStr))
 		sb.WriteString(filler)
 		*currentLine++
 	}

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func Ptr[T any](v T) *T {
@@ -78,18 +79,19 @@ func createFillerString(length int) string {
 	return strings.Repeat(" ", length)
 }
 
-// pads input string with blanks until string is of requiredLength length.
+// pads input string with blanks until string is requiredLength characters long.
 func padStringWithBlanks(s string, requiredLength int) string {
-	if len(s) >= requiredLength {
+	length := utf8.RuneCountInString(s)
+	if length >= requiredLength {
 		return s
 	}
-	blankStr := fmt.Sprintf("%-*s", requiredLength-len(s), " ")
+	blankStr := fmt.Sprintf("%-*s", requiredLength-length, " ")
 	return fmt.Sprintf("%s%s", s, blankStr)
 }
 
 func abreviateStringToLength(s string, reqLength int) string {
-	if len(s) > reqLength {
-		return s[:reqLength]
+	if rs := []rune(s); len(rs) > reqLength {
+		return string(rs[:reqLength])
 	}
 	// fill with blanks
 	return padStringWithBlanks(s, reqLength)
