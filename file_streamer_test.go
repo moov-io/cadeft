@@ -225,3 +225,75 @@ Z0000000040000000001000100000000007000000000070000000000000000000000000000000000
 		}
 	}
 }
+
+func TestStreamTxnsBlankTrailingContent(t *testing.T) {
+	const header = "A0000000010000000001000102327512345                    CAD"
+	const debitLine = "D0000000030000000001000140000000010000232759876543211234        0000000000000000012345000Short name     payor name                    my long name                                               1234567891111111                                            00000000000"
+	lineHeader := debitLine[:commonRecordDataLength]
+	segment := debitLine[commonRecordDataLength:]
+	require.Len(t, segment, segmentLength)
+	blankTailSegment := segment[:segmentLength-11] + strings.Repeat(" ", 11)
+
+	date := time.Date(2023, 10, 2, 0, 0, 0, 0, time.UTC)
+	debit := NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "Short name", "payor name", "my long name", "123456789", "1111111")
+	debitBlankTail := debit
+	debitBlankTail.InvalidDataElementID = ""
+
+	cases := map[string]struct {
+		line         string
+		expectedTxns []Transaction
+		expectedErrs int
+	}{
+		"blank last field": {
+			line:         lineHeader + blankTailSegment,
+			expectedTxns: []Transaction{&debitBlankTail, &debit},
+		},
+		"blank last field with line padded to full width": {
+			line:         lineHeader + blankTailSegment + strings.Repeat(" ", 5*segmentLength),
+			expectedTxns: []Transaction{&debitBlankTail, &debit},
+		},
+		"blank last field in the last of two segments": {
+			line:         lineHeader + segment + blankTailSegment,
+			expectedTxns: []Transaction{&debit, &debitBlankTail, &debit},
+		},
+		"trailing blank segments are ignored": {
+			line:         lineHeader + segment + strings.Repeat(" ", 2*segmentLength),
+			expectedTxns: []Transaction{&debit, &debit},
+		},
+		"no segments": {
+			line:         lineHeader,
+			expectedTxns: []Transaction{&debit},
+			expectedErrs: 1,
+		},
+		"only blank segments": {
+			line:         lineHeader + strings.Repeat(" ", 3*segmentLength),
+			expectedTxns: []Transaction{&debit},
+			expectedErrs: 1,
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := require.New(t)
+			in := header + "\n" + tc.line + "\n" + debitLine + "\n"
+			fs := NewFileStream(strings.NewReader(in))
+
+			var txns []Transaction
+			var errs []error
+			for i := 0; i < 10; i++ {
+				txn, err := fs.ScanTxn()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					errs = append(errs, err)
+					continue
+				}
+				txns = append(txns, txn)
+			}
+
+			r.Len(errs, tc.expectedErrs)
+			r.Equal(tc.expectedTxns, txns)
+		})
+	}
+}

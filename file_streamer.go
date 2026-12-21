@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/hashicorp/go-multierror"
 )
@@ -115,7 +116,7 @@ func (fs *FileStreamer) ScanTxn() (Transaction, error) {
 		}
 		fs.currentLine++
 
-		line, err := normalize(strings.TrimSpace(fs.scanner.Text()))
+		line, err := normalize(strings.TrimLeftFunc(fs.scanner.Text(), unicode.IsSpace))
 		if err != nil {
 			return nil, fmt.Errorf("failed to read transaction line: %w", err)
 		}
@@ -130,11 +131,19 @@ func (fs *FileStreamer) ScanTxn() (Transaction, error) {
 			return nil, fmt.Errorf("txn record at line %d shorter than common header length %d", fs.currentLine, commonRecordDataLength)
 		}
 
-		if len(fs.lineContents[commonRecordDataLength:])%segmentLength != 0 {
+		body := fs.lineContents[commonRecordDataLength:]
+		if len(body)%segmentLength != 0 {
 			return nil, fmt.Errorf("txn record at line %d is not of correct length", fs.currentLine)
 		}
 
-		fs.numTxnsPerLine = len(fs.lineContents[commonRecordDataLength:]) / segmentLength
+		numSegments := len(body) / segmentLength
+		for numSegments > 0 && isFillerString(string(body[(numSegments-1)*segmentLength:numSegments*segmentLength])) {
+			numSegments--
+		}
+		if numSegments == 0 {
+			return nil, fmt.Errorf("txn record at line %d contains no transactions", fs.currentLine)
+		}
+		fs.numTxnsPerLine = numSegments
 
 	}
 
