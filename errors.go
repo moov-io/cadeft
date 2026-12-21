@@ -18,7 +18,7 @@ func (p *ParseError) Error() string {
 	}
 }
 
-func (p *ParseError) UnWrap() error {
+func (p *ParseError) Unwrap() error {
 	return p.Err
 }
 
@@ -38,7 +38,7 @@ func (v *ValidationError) Error() string {
 
 }
 
-func (v *ValidationError) UnWrap() error {
+func (v *ValidationError) Unwrap() error {
 	return v.Err
 }
 
