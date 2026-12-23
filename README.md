@@ -62,7 +62,7 @@ The JSON keys of the footer totals for the E and F records do not match the reco
 | `TotalValueOfFRecords` | F (debit reversal) | `total_value_reverse_credit` |
 | `TotalCountOfFRecords` | F (debit reversal) | `total_count_reverse_credit` |
 
-`Reader.ReadFile()` parses the header, transactions and footer, and returns an error when the file has no Z record or a line with an unknown record type. It does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
+`Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
 
 `NewTransaction` can also build return and reversal records (`I`, `J`, `E`, `F`) when you pass the matching `RecordType` and an original item trace number. Optional fields use `cadeft.WithCrossRefNo`, `WithUserID`, `WithSundryInfo`, `WithSettlementCode`, `WithStoredTransactionType` and `WithInvalidDataElementID`. The header accepts `cadeft.WithDirectClearerCommunicationArea`.
 
@@ -203,14 +203,15 @@ txn := cadeft.NewTransaction(
 
 // create a new cadeft.File instance with header and txn
 file := cadeft.NewFile(header, cadeft.Transactions{txn})
-// Create writes the footer when File.Footer is nil.
-serializedFile, err := file.Create()
-if err != nil {
-  return err
-}
-// Validate requires a footer, so call it after Create.
 if err := file.Validate(); err != nil {
   // file does not adhere to the 005 spec
+  return err
+}
+
+// serialize the file into payments canada 005 spec
+serializedFile, err := file.Create()
+if err != nil {
+  // error when writing the file
   return err
 }
 

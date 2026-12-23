@@ -37,8 +37,6 @@ func testCreditFile(t *testing.T, amount int64) cadeft.File {
 		"",
 	)
 	file := cadeft.NewFile(header, cadeft.Transactions{txn})
-	_, err := file.Create()
-	require.NoError(t, err)
 	require.NoError(t, file.Validate())
 	return file
 }
