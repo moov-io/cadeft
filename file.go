@@ -255,11 +255,14 @@ func (f File) buildTxnEntries(txns []Transaction, recordHeader RecordHeader, cur
 	return sb.String(), nil
 }
 
-// Validate runs validation on the entire file starting from the FileHeader then every Taransaction.
+// Validate runs validation on the entire file starting from the FileHeader then every transaction.
 // Any error that is encountered will be appended to a multierror and returned to the caller.
 // When Footer is set, Z-record debit/credit/E/F totals and counts must match the transactions.
 func (f File) Validate() error {
 	var err error
+	if f.Header == nil {
+		return errors.New("file header is missing")
+	}
 	headerErr := f.Header.Validate()
 	if headerErr != nil {
 		err = multierror.Append(err, headerErr)
@@ -267,7 +270,7 @@ func (f File) Validate() error {
 	for i, t := range f.Txns {
 		txnErr := t.Validate()
 		if txnErr != nil {
-			err = multierror.Append(err, fmt.Errorf("faild to validate txn %d: %w", i, txnErr))
+			err = multierror.Append(err, fmt.Errorf("failed to validate txn %d: %w", i, txnErr))
 		}
 	}
 	if f.Footer != nil {

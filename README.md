@@ -59,7 +59,7 @@ The JSON shape used by the CLI has three top-level keys: `file_header`, `transac
 There are 2 options to read files either `cadeft.Reader` or `cadeft.FileStreamer`
 #### `cadeft.Reader`
 
-Reader will attempt to read all transactions from an EFT file and return a populated `cadeft.File` struct or a collection of errors encountered during parsing.
+Reader will attempt to read all transactions from an EFT file and return a populated `cadeft.File` struct or the first error that occurs during parsing.
 ```go
 file, err := os.Open("sample_files/CO14821.txt")
 if err != nil {
@@ -235,7 +235,7 @@ Install the CLI with:
 go install github.com/moov-io/cadeft/cmd/cadeft@latest
 ```
 
-That command installs a binary named `cadeft` from v1.2.0 onward. From a clone, `go build -o cadeft ./cmd/cadeft` and `make build` work on this branch.
+That command installs a binary named `cadeft` from v1.2.0 onward. From a clone, `go build -o cadeft ./cmd/cadeft` and `make build` work.
 
 ## Project status
 

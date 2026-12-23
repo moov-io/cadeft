@@ -2,6 +2,7 @@ package cadeft
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 )
@@ -48,6 +49,12 @@ func (r *Reader) ReadFile() (File, error) {
 				return File{}, fmt.Errorf("failed to parse footer: %w", err)
 			}
 		}
+	}
+	if err := r.scanner.Err(); err != nil {
+		return File{}, fmt.Errorf("failed to read file: %w", err)
+	}
+	if r.File.Header == nil {
+		return File{}, errors.New("file header is missing")
 	}
 	return r.File, nil
 }

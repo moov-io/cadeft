@@ -158,3 +158,46 @@ func TestGoBuildAndRunCLI(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, string(badOut), "-file is required")
 }
+
+func TestRunParseValidateNonEFTInput(t *testing.T) {
+	empty := writeTemp(t, "empty.txt", "")
+	junk := writeTemp(t, "junk.txt", "hello world\n")
+	jsonFile := writeTemp(t, "j.json", `{"a":1}`)
+	for _, path := range []string{empty, junk, jsonFile, t.TempDir()} {
+		var out bytes.Buffer
+		err := run([]string{"-mode", "parse", "-validate", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{})
+		require.Error(t, err, path)
+		require.Empty(t, out.String(), path)
+
+		out.Reset()
+		err = run([]string{"-mode", "parse", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{})
+		require.Error(t, err, path)
+		require.Empty(t, out.String(), path)
+	}
+
+	// Empty standard input in parse mode must return an error.
+	err := run([]string{"-mode", "parse"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file header is missing")
+}
+
+func TestRunBuildValidateEmptyJSON(t *testing.T) {
+	path := writeTemp(t, "empty.json", "{}")
+	var out bytes.Buffer
+	err := run([]string{"-mode", "build", "-validate", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file header is missing")
+}
+
+func TestRunRejectsExtraArguments(t *testing.T) {
+	file := testCreditFile(t, 420)
+	raw, err := file.Create()
+	require.NoError(t, err)
+	path := writeTemp(t, "valid.eft", raw)
+
+	var out bytes.Buffer
+	err = run([]string{"-mode", "parse", "-file", path, "extra"}, strings.NewReader(""), &out, &bytes.Buffer{})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), `unexpected argument "extra"`)
+	require.Empty(t, out.String())
+}
