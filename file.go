@@ -70,6 +70,11 @@ func NewFile(header *FileHeader, txns []Transaction) File {
 }
 
 // Create returns a serialized EFT file as a string or an error.
+//
+// Create writes the transaction records in a fixed order by record type: D, C, E, F, I, J.
+// Within one record type, the transactions keep the order of File.Txns.
+// Create separates records with a line feed (LF), also when the file was read with CRLF line endings.
+// Create pads each record with blanks to 1464 characters.
 // The serialized file will adhere to the EFT 005 payments canada specification but depending on individual fields the file may be rejected.
 // Use the Validate function to catch any validation errors. Make sure to add the appropriate FileHeader and Transactions via NewFile before calling Create.
 func (f *File) Create() (string, error) {
@@ -194,7 +199,16 @@ func (f File) buildTransactions(recordHeader RecordHeader, currentLine *int) (st
 		}
 	}
 	var sb strings.Builder
-	for recType, entries := range recTypeToTxs {
+	// Write the record types in a fixed order, so that the output is the same on each run.
+	for _, recType := range []RecordType{
+		DebitRecord,
+		CreditRecord,
+		CreditReverseRecord,
+		DebitReverseRecord,
+		ReturnCreditRecord,
+		ReturnDebitRecord,
+	} {
+		entries := recTypeToTxs[recType]
 		recordHeader.RecordType = recType
 		entriesStr, err := f.buildTxnEntries(entries, recordHeader, currentLine)
 		if err != nil {

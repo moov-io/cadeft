@@ -402,3 +402,47 @@ func TestValidateMissingHeader(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "file header is missing")
 }
+
+func TestCreateWritesRecordTypesInFixedOrder(t *testing.T) {
+	date := time.Date(2023, 10, 2, 0, 0, 0, 0, time.UTC)
+	header := NewFileHeader("0000000001", 1, &date, 12345, "CAD")
+	// Add the transactions in an order that is different from the output order.
+	txns := Transactions{
+		Ptr(NewDebitReturn("905", 1000, &date, "123456789", "1111111", "0000000000000000012347", "Short name", "payor name", "my long name", "987654321", "1234", "0000000000000000012345")),
+		Ptr(NewCreditReturn("905", 1000, &date, "000001231", "12345", "0000000000000012313215", "short name", "payee name", "someone", "123456789", "12345", "0000000000000012313213")),
+		Ptr(NewDebitReverse("400", 1000, &date, "987654321", "1234", "0000000000000000012346", "Short name", "payor name", "my long name", "123456789", "1111111", "0000000000000000012345")),
+		Ptr(NewCreditReverse("450", 1000, &date, "123456789", "12345", "0000000000000012313214", "short name", "payee name", "someone", "000001231", "12345", "0000000000000012313213")),
+		Ptr(NewCredit("450", 1000, &date, "123456789", "12345", "0000000000000012313213", "short name", "payee name", "someone", "000001231", "12345")),
+		Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "Short name", "payor name", "my long name", "123456789", "1111111")),
+		Ptr(NewDebit("400", 2000, &date, "987654321", "1234", "0000000000000000012399", "Short name", "payor name", "my long name", "123456789", "1111111")),
+	}
+	f := NewFile(header, txns)
+
+	var first string
+	for i := 0; i < 50; i++ {
+		out, err := f.Create()
+		require.NoError(t, err)
+		var order strings.Builder
+		for _, line := range strings.Split(out, "\n") {
+			if line != "" {
+				order.WriteString(line[:1])
+			}
+		}
+		if i == 0 {
+			first = order.String()
+			require.Equal(t, "ADCEFIJZ", first)
+			continue
+		}
+		require.Equal(t, first, order.String(), "run %d", i)
+	}
+
+	// Transactions of the same record type keep the order of File.Txns.
+	out, err := f.Create()
+	require.NoError(t, err)
+	read, err := NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	debits := read.GetAllDebitTxns()
+	require.Len(t, debits, 2)
+	require.Equal(t, int64(1000), debits[0].GetAmount())
+	require.Equal(t, int64(2000), debits[1].GetAmount())
+}
