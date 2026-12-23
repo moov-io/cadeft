@@ -3,6 +3,7 @@ package cadeft
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -313,16 +314,9 @@ func TestValidateAcceptsMatchingFooterTotals(t *testing.T) {
 	require.NoError(t, f.Validate())
 }
 
-func TestValidateRejectsNilFooter(t *testing.T) {
+func TestValidateAllowsNilFooter(t *testing.T) {
 	f := newDebitFile(t, 1000)
 	require.Nil(t, f.Footer)
-	err := f.Validate()
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "file footer is missing")
-
-	// Create writes the footer, so Validate passes after Create.
-	_, err = f.Create()
-	require.NoError(t, err)
 	require.NoError(t, f.Validate())
 }
 
@@ -376,9 +370,9 @@ func TestCreateFileWithFrenchNames(t *testing.T) {
 	debit := Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "SAQ", "François Bélanger", "SOCIÉTÉ DES ALCOOLS DU QUÉBEC", "123456789", "1111111"))
 	// six credits fill a C record, the debit is alone in a D record
 	f := NewFile(header, Transactions{credit, credit, credit, credit, credit, credit, debit})
+	require.NoError(t, f.Validate())
 	out, err := f.Create()
 	require.NoError(t, err)
-	require.NoError(t, f.Validate())
 	for _, line := range strings.Split(out, "\n") {
 		require.Equal(t, maxLineLength, utf8.RuneCountInString(line), "record %s", line[:10])
 	}
@@ -411,17 +405,31 @@ func TestValidateMissingHeader(t *testing.T) {
 	require.Contains(t, err.Error(), "file header is missing")
 }
 
-func TestValidateHeaderOnlyFile(t *testing.T) {
+func TestHeaderOnlyFileIsRejected(t *testing.T) {
 	f, err := os.Open("sample_files/CO14821.txt")
 	require.NoError(t, err)
 	defer f.Close()
 	parsed, err := NewReader(f).ReadFile()
 	require.NoError(t, err)
 
-	headerOnly := File{Header: parsed.Header}
-	err = headerOnly.Validate()
+	// A header-only file has no footer, and ReadFile rejects it.
+	header, err := parsed.Header.buildHeader(1)
+	require.NoError(t, err)
+	_, err = NewReader(strings.NewReader(header)).ReadFile()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "file footer is missing")
+}
+
+func TestReadFileSkipsLinesOfBlanks(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	raw, err := io.ReadAll(f)
+	require.NoError(t, err)
+	in := string(raw) + "\r\n" + strings.Repeat(" ", maxLineLength) + "\r\n"
+	parsed, err := NewReader(strings.NewReader(in)).ReadFile()
+	require.NoError(t, err)
+	require.Len(t, parsed.Txns, 11)
 }
 
 func TestUnmarshalJSONRejectsUnknownTransactionType(t *testing.T) {

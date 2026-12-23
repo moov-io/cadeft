@@ -49,7 +49,7 @@ These rules come from the library validation tags and constructors. The full fie
 - **Amount:** an integer with no decimal point, written as 10 digits. Standard 005 expresses amounts in cents (420 is $4.20).
 - **Institution ID:** up to 9 numeric digits. **Account number:** up to 12 characters. **Item trace number:** up to 22 numeric digits.
 
-`File.Create()` writes a footer from the transactions when you do not set `File.Footer`. `Reader.ReadFile()` parses the header, transactions and footer, and returns an error when the file has no Z record or a line with an unknown record type. It does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
+`File.Create()` writes a footer from the transactions when you do not set `File.Footer`. `Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
 
 `NewTransaction` can also build return and reversal records (`I`, `J`, `E`, `F`) when you pass the matching `RecordType` and an original item trace number. Optional fields use `cadeft.WithCrossRefNo`, `WithUserID`, `WithSundryInfo`, `WithSettlementCode`, `WithStoredTransactionType` and `WithInvalidDataElementID`. The header accepts `cadeft.WithDirectClearerCommunicationArea`.
 
@@ -190,14 +190,15 @@ txn := cadeft.NewTransaction(
 
 // create a new cadeft.File instance with header and txn
 file := cadeft.NewFile(header, cadeft.Transactions{txn})
-// Create writes the footer when File.Footer is nil.
-serializedFile, err := file.Create()
-if err != nil {
-  return err
-}
-// Validate requires a footer, so call it after Create.
 if err := file.Validate(); err != nil {
   // file does not adhere to the 005 spec
+  return err
+}
+
+// serialize the file into payments canada 005 spec
+serializedFile, err := file.Create()
+if err != nil {
+  // error when writing the file
   return err
 }
 

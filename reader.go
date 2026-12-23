@@ -32,7 +32,7 @@ func (r *Reader) ReadFile() (File, error) {
 		if err != nil {
 			return File{}, fmt.Errorf("failed to read line: %w", err)
 		}
-		if line == "" {
+		if isFillerString(line) {
 			continue
 		}
 		recordType := string([]rune(line)[:1])
