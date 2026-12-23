@@ -3,6 +3,7 @@ package cadeft
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -312,9 +313,16 @@ func TestValidateAcceptsMatchingFooterTotals(t *testing.T) {
 	require.NoError(t, f.Validate())
 }
 
-func TestValidateAllowsNilFooter(t *testing.T) {
+func TestValidateRejectsNilFooter(t *testing.T) {
 	f := newDebitFile(t, 1000)
 	require.Nil(t, f.Footer)
+	err := f.Validate()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file footer is missing")
+
+	// Create writes the footer, so Validate passes after Create.
+	_, err = f.Create()
+	require.NoError(t, err)
 	require.NoError(t, f.Validate())
 }
 
@@ -368,9 +376,9 @@ func TestCreateFileWithFrenchNames(t *testing.T) {
 	debit := Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "SAQ", "François Bélanger", "SOCIÉTÉ DES ALCOOLS DU QUÉBEC", "123456789", "1111111"))
 	// six credits fill a C record, the debit is alone in a D record
 	f := NewFile(header, Transactions{credit, credit, credit, credit, credit, credit, debit})
-	require.NoError(t, f.Validate())
 	out, err := f.Create()
 	require.NoError(t, err)
+	require.NoError(t, f.Validate())
 	for _, line := range strings.Split(out, "\n") {
 		require.Equal(t, maxLineLength, utf8.RuneCountInString(line), "record %s", line[:10])
 	}
@@ -401,4 +409,46 @@ func TestValidateMissingHeader(t *testing.T) {
 	err = f.Validate()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "file header is missing")
+}
+
+func TestValidateHeaderOnlyFile(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	parsed, err := NewReader(f).ReadFile()
+	require.NoError(t, err)
+
+	headerOnly := File{Header: parsed.Header}
+	err = headerOnly.Validate()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file footer is missing")
+}
+
+func TestUnmarshalJSONRejectsUnknownTransactionType(t *testing.T) {
+	for _, typ := range []string{"X", "c", "A", ""} {
+		var txns Transactions
+		err := json.Unmarshal([]byte(fmt.Sprintf(`[{"type":%q,"amount":100}]`, typ)), &txns)
+		require.Error(t, err, "type %q", typ)
+		require.Contains(t, err.Error(), "unrecognized transaction type")
+		require.Empty(t, txns)
+	}
+}
+
+func TestCreateAndValidateRejectNilTransaction(t *testing.T) {
+	date := time.Now()
+	txn := NewTransaction("X", "450", 100, &date, "123456789", "1234", "12345", "short", "name", "long", "123456789", "111", "222")
+	require.Nil(t, txn, "NewTransaction returns nil for an unknown record type")
+
+	f := newDebitFile(t, 1000)
+	f.Txns = append(f.Txns, txn)
+	require.NotPanics(t, func() {
+		_, err := f.Create()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+	require.NotPanics(t, func() {
+		err := f.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction 1 is nil")
+	})
 }

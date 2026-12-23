@@ -73,14 +73,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err := json.NewDecoder(file).Decode(&eftFile); err != nil {
 		return err
 	}
+	s, err := eftFile.Create()
+	if err != nil {
+		return err
+	}
+	// Create writes the footer when the JSON has none, so validate after Create.
 	if *validate {
 		if err := eftFile.Validate(); err != nil {
 			return err
 		}
-	}
-	s, err := eftFile.Create()
-	if err != nil {
-		return err
 	}
 	fmt.Fprintf(stdout, "%s", s)
 	return nil
