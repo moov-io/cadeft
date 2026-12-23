@@ -3,6 +3,8 @@ package cadeft
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -401,4 +403,72 @@ func TestValidateMissingHeader(t *testing.T) {
 	err = f.Validate()
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "file header is missing")
+}
+
+func TestHeaderOnlyFileIsRejected(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	parsed, err := NewReader(f).ReadFile()
+	require.NoError(t, err)
+
+	// A header-only file has no footer, and ReadFile rejects it.
+	header, err := parsed.Header.buildHeader(1)
+	require.NoError(t, err)
+	_, err = NewReader(strings.NewReader(header)).ReadFile()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file footer is missing")
+}
+
+func TestReadFileSkipsLinesOfBlanks(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	raw, err := io.ReadAll(f)
+	require.NoError(t, err)
+	in := string(raw) + "\r\n" + strings.Repeat(" ", maxLineLength) + "\r\n"
+	parsed, err := NewReader(strings.NewReader(in)).ReadFile()
+	require.NoError(t, err)
+	require.Len(t, parsed.Txns, 11)
+}
+
+func TestUnmarshalJSONRejectsUnknownTransactionType(t *testing.T) {
+	for _, typ := range []string{"X", "c", "A", ""} {
+		var txns Transactions
+		err := json.Unmarshal([]byte(fmt.Sprintf(`[{"type":%q,"amount":100}]`, typ)), &txns)
+		require.Error(t, err, "type %q", typ)
+		require.Contains(t, err.Error(), "unrecognized transaction type")
+		require.Empty(t, txns)
+	}
+}
+
+func TestCreateAndValidateRejectNilTransaction(t *testing.T) {
+	date := time.Now()
+	txn := NewTransaction("X", "450", 100, &date, "123456789", "1234", "12345", "short", "name", "long", "123456789", "111", "222")
+	require.Nil(t, txn, "NewTransaction returns nil for an unknown record type")
+
+	f := newDebitFile(t, 1000)
+	f.Txns = append(f.Txns, txn)
+	require.NotPanics(t, func() {
+		_, err := f.Create()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+	require.NotPanics(t, func() {
+		err := f.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+
+	// The same check applies when the file has a footer.
+	g := newDebitFile(t, 1000)
+	_, err := g.Create()
+	require.NoError(t, err)
+	require.NotNil(t, g.Footer)
+	g.Txns = append(g.Txns, nil)
+	require.NotPanics(t, func() {
+		err := g.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
 }

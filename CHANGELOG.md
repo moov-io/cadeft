@@ -4,6 +4,12 @@
 - Return an error from `Reader.ReadFile()` when the input has no A header record, and return the read error from the scanner. Before, the CLI `-mode parse` printed `{}` and exited with 0 for an empty file, for input that is not EFT data, and for a directory.
 - Return an error from the CLI when the command line has an extra positional argument.
 - Correct two typos in `file.go` and two README sentences about `Reader` and the build commands.
+- **Breaking:** Return an error from `Reader.ReadFile()` when a line starts with a record type that is not `A`, `C`, `D`, `E`, `F`, `I`, `J` or `Z`. Before, `ReadFile()` skipped the line, so it dropped transactions without an error.
+- **Breaking:** Return an error from `Reader.ReadFile()` when the file has no Z footer record. Before, `ReadFile()` returned the file without a footer and without an error.
+- `Reader.ReadFile()` skips a line that contains only blanks. A header-only file is rejected, because it has no Z footer record.
+- `File.Validate()` does not require a footer. `File.Create()` writes the footer when `File.Footer` is nil, so a file that you build in memory has no footer before `Create()`.
+- **Breaking:** Return an error from `Transactions.UnmarshalJSON()` when a transaction `type` is not `C`, `D`, `E`, `F`, `I` or `J`. Before, the decoder dropped the transaction, so `-mode build` wrote a file without it.
+- Return an error from `File.Create()` and `File.Validate()` when a transaction is nil. Before, both stopped with a nil-pointer panic. `NewTransaction()` returns nil for a record type that is not a transaction record type.
 
 - Make the CLI `-validate` flag apply in parse mode, and return an error when `-mode build` is used without `-file`.
 - Fix the `-validate` flag help typo ("valdidation").
