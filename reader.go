@@ -48,6 +48,8 @@ func (r *Reader) ReadFile() (File, error) {
 			if err := r.parseZRecord(line); err != nil {
 				return File{}, fmt.Errorf("failed to parse footer: %w", err)
 			}
+		} else {
+			return File{}, fmt.Errorf("unrecognized record type: %s", recordType)
 		}
 	}
 	if err := r.scanner.Err(); err != nil {
@@ -55,6 +57,9 @@ func (r *Reader) ReadFile() (File, error) {
 	}
 	if r.File.Header == nil {
 		return File{}, errors.New("file header is missing")
+	}
+	if r.File.Footer == nil {
+		return File{}, errors.New("file footer is missing")
 	}
 	return r.File, nil
 }

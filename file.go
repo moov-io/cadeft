@@ -181,6 +181,9 @@ func (f File) buildTransactions(recordHeader RecordHeader, currentLine *int) (st
 		ReturnDebitRecord:   make([]Transaction, 0),
 	}
 	for idx, t := range f.Txns {
+		if t == nil {
+			return "", fmt.Errorf("transaction[%d] is nil", idx)
+		}
 		switch t.GetType() {
 		case DebitRecord:
 			recTypeToTxs[DebitRecord] = append(recTypeToTxs[DebitRecord], t)
@@ -196,6 +199,8 @@ func (f File) buildTransactions(recordHeader RecordHeader, currentLine *int) (st
 			recTypeToTxs[ReturnDebitRecord] = append(recTypeToTxs[ReturnDebitRecord], t)
 		case HeaderRecord, NoticeOfChangeRecord, NoticeOfChangeHeader, NoticeOfChangeFooter, FooterRecord:
 			return "", fmt.Errorf("transaction[%d] has unexpected record type: %v", idx, t.GetType())
+		default:
+			return "", fmt.Errorf("transaction[%d] has unrecognized record type: %v", idx, t.GetType())
 		}
 	}
 	var sb strings.Builder
@@ -282,12 +287,18 @@ func (f File) Validate() error {
 		err = multierror.Append(err, headerErr)
 	}
 	for i, t := range f.Txns {
+		if t == nil {
+			err = multierror.Append(err, fmt.Errorf("transaction %d is nil", i))
+			continue
+		}
 		txnErr := t.Validate()
 		if txnErr != nil {
 			err = multierror.Append(err, fmt.Errorf("failed to validate txn %d: %w", i, txnErr))
 		}
 	}
-	if f.Footer != nil {
+	if f.Footer == nil {
+		err = multierror.Append(err, errors.New("file footer is missing"))
+	} else {
 		expected := NewFileFooter(f.Footer.RecordHeader, f.Txns)
 		if f.Footer.TotalValueOfDebit != expected.TotalValueOfDebit {
 			err = multierror.Append(err, fmt.Errorf("footer total value of debit: got %d want %d", f.Footer.TotalValueOfDebit, expected.TotalValueOfDebit))
@@ -423,6 +434,8 @@ func (f *Transactions) UnmarshalJSON(data []byte) error {
 				return err
 			}
 			*f = append(*f, &dr)
+		default:
+			return fmt.Errorf("unrecognized transaction type: %q", recordType)
 		}
 	}
 	return nil

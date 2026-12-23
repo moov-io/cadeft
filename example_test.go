@@ -32,12 +32,12 @@ func Example_writeFile() {
 	)
 
 	file := cadeft.NewFile(header, cadeft.Transactions{txn})
-	if err := file.Validate(); err != nil {
-		log.Fatal(err)
-	}
-
+	// Create writes the footer. Validate requires a footer.
 	serializedFile, err := file.Create()
 	if err != nil {
+		log.Fatal(err)
+	}
+	if err := file.Validate(); err != nil {
 		log.Fatal(err)
 	}
 

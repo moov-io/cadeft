@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,8 @@ func testCreditFile(t *testing.T, amount int64) cadeft.File {
 		"",
 	)
 	file := cadeft.NewFile(header, cadeft.Transactions{txn})
+	_, err := file.Create()
+	require.NoError(t, err)
 	require.NoError(t, file.Validate())
 	return file
 }
@@ -200,4 +203,29 @@ func TestRunRejectsExtraArguments(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `unexpected argument "extra"`)
 	require.Empty(t, out.String())
+}
+
+func TestRunBuildRejectsUnknownTransactionType(t *testing.T) {
+	file := testCreditFile(t, 420)
+	raw := mustJSON(t, file)
+	for _, typ := range []string{"X", "c"} {
+		bad := strings.Replace(raw, `"type":"C"`, fmt.Sprintf(`"type":%q`, typ), 1)
+		require.NotEqual(t, raw, bad)
+		path := writeTemp(t, "bad-"+typ+".json", bad)
+
+		var out bytes.Buffer
+		err := run([]string{"-mode", "build", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{})
+		require.Error(t, err, typ)
+		require.Contains(t, err.Error(), "unrecognized transaction type")
+		require.Empty(t, out.String())
+	}
+}
+
+func TestRunBuildValidateWithoutFooterInJSON(t *testing.T) {
+	file := testCreditFile(t, 420)
+	file.Footer = nil
+	path := writeTemp(t, "nofooter.json", mustJSON(t, file))
+	var out bytes.Buffer
+	require.NoError(t, run([]string{"-mode", "build", "-validate", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{}))
+	require.Contains(t, out.String(), "Z")
 }
