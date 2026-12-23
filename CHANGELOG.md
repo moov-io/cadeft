@@ -12,7 +12,6 @@
 
 - Rename the error unwrap methods to `Unwrap`, so that `errors.Is` and `errors.As` find the cause (#137).
 - Keep the segments aligned when the stream reader reads lines with trailing blanks (#136).
-- Update the GitHub Actions workflow dependencies (#135).
 
 ## v1.2.2 (Released 2026-12-17)
 
@@ -28,7 +27,7 @@
 ## v1.2.0 (Released 2026-11-30)
 
 - Make the CLI `-validate` flag apply in parse mode, and return an error when `-mode build` is used without `-file` (#124).
-- Fix the `-validate` flag help typo ("valdidation").
+- Fix the `-validate` flag help typo ("valdidation") (#124).
 - Fix the README write, stream and concurrency examples so they compile and validate (#125).
 - Document installation, file fields, the CLI and the files in `sample_files/` (#125).
 - Correct the credit total in `sample_files/CO14821.txt` from 72220 to 160146 so it matches the credit transactions (#125).

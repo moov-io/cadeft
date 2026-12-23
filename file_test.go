@@ -414,6 +414,7 @@ func TestCreateWritesRecordTypesInFixedOrder(t *testing.T) {
 		Ptr(NewCreditReverse("450", 1000, &date, "123456789", "12345", "0000000000000012313214", "short name", "payee name", "someone", "000001231", "12345", "0000000000000012313213")),
 		Ptr(NewCredit("450", 1000, &date, "123456789", "12345", "0000000000000012313213", "short name", "payee name", "someone", "000001231", "12345")),
 		Ptr(NewDebit("400", 1000, &date, "987654321", "1234", "0000000000000000012345", "Short name", "payor name", "my long name", "123456789", "1111111")),
+		Ptr(NewDebit("400", 2000, &date, "987654321", "1234", "0000000000000000012399", "Short name", "payor name", "my long name", "123456789", "1111111")),
 	}
 	f := NewFile(header, txns)
 
@@ -434,4 +435,14 @@ func TestCreateWritesRecordTypesInFixedOrder(t *testing.T) {
 		}
 		require.Equal(t, first, order.String(), "run %d", i)
 	}
+
+	// Transactions of the same record type keep the order of File.Txns.
+	out, err := f.Create()
+	require.NoError(t, err)
+	read, err := NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	debits := read.GetAllDebitTxns()
+	require.Len(t, debits, 2)
+	require.Equal(t, int64(1000), debits[0].GetAmount())
+	require.Equal(t, int64(2000), debits[1].GetAmount())
 }

@@ -51,7 +51,7 @@ These rules come from the library validation tags and constructors. The full fie
 
 `File.Create()` writes a footer from the transactions when you do not set `File.Footer`.
 
-`File.Create()` writes the transaction records in a fixed order by record type: D, C, E, F, I, J. Within one record type, the transactions keep the order of `File.Txns`. `File.Create()` separates the records with a line feed (LF), also when the file was read with CRLF line endings. It pads each record with blanks to 1464 characters. Thus, a file that you read and write again can differ from the original file in the record order, the line endings and the padding.
+`File.Create()` writes the transaction records in a fixed order by record type: D, C, E, F, I, J. Within one record type, the transactions keep the order of `File.Txns`. `File.Create()` separates the records with a line feed (LF), also when the file was read with CRLF line endings. It pads each record with blanks to 1464 characters. Thus, a file that you read and write again can differ from the original file, for example in the record order, the line endings and the padding.
 
 The JSON keys of the footer totals for the E and F records do not match the record types:
 
@@ -60,7 +60,9 @@ The JSON keys of the footer totals for the E and F records do not match the reco
 | `TotalValueOfERecords` | E (credit reversal) | `total_value_reverse_debit` |
 | `TotalCountOfERecords` | E (credit reversal) | `total_count_reverse_debit` |
 | `TotalValueOfFRecords` | F (debit reversal) | `total_value_reverse_credit` |
-| `TotalCountOfFRecords` | F (debit reversal) | `total_count_reverse_credit` | `Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
+| `TotalCountOfFRecords` | F (debit reversal) | `total_count_reverse_credit` |
+
+`Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
 
 `NewTransaction` can also build return and reversal records (`I`, `J`, `E`, `F`) when you pass the matching `RecordType` and an original item trace number. Optional fields use `cadeft.WithCrossRefNo`, `WithUserID`, `WithSundryInfo`, `WithSettlementCode`, `WithStoredTransactionType` and `WithInvalidDataElementID`. The header accepts `cadeft.WithDirectClearerCommunicationArea`.
 
