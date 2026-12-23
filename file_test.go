@@ -449,6 +449,18 @@ func TestCreateAndValidateRejectNilTransaction(t *testing.T) {
 	require.NotPanics(t, func() {
 		err := f.Validate()
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "transaction 1 is nil")
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+
+	// The same check applies when the file has a footer.
+	g := newDebitFile(t, 1000)
+	_, err := g.Create()
+	require.NoError(t, err)
+	require.NotNil(t, g.Footer)
+	g.Txns = append(g.Txns, nil)
+	require.NotPanics(t, func() {
+		err := g.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
 	})
 }

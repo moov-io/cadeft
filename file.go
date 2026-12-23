@@ -262,6 +262,8 @@ func (f File) buildTxnEntries(txns []Transaction, recordHeader RecordHeader, cur
 
 // Validate runs validation on the entire file starting from the FileHeader then every transaction.
 // Any error that is encountered will be appended to a multierror and returned to the caller.
+// The file must have a footer. File.Create() writes the footer when Footer is nil,
+// so call Validate() after Create() for a file that you build.
 // When Footer is set, Z-record debit/credit/E/F totals and counts must match the transactions.
 func (f File) Validate() error {
 	var err error
@@ -272,9 +274,11 @@ func (f File) Validate() error {
 	if headerErr != nil {
 		err = multierror.Append(err, headerErr)
 	}
+	hasNilTxn := false
 	for i, t := range f.Txns {
 		if t == nil {
-			err = multierror.Append(err, fmt.Errorf("transaction %d is nil", i))
+			hasNilTxn = true
+			err = multierror.Append(err, fmt.Errorf("transaction[%d] is nil", i))
 			continue
 		}
 		txnErr := t.Validate()
@@ -284,7 +288,7 @@ func (f File) Validate() error {
 	}
 	if f.Footer == nil {
 		err = multierror.Append(err, errors.New("file footer is missing"))
-	} else {
+	} else if !hasNilTxn {
 		expected := NewFileFooter(f.Footer.RecordHeader, f.Txns)
 		if f.Footer.TotalValueOfDebit != expected.TotalValueOfDebit {
 			err = multierror.Append(err, fmt.Errorf("footer total value of debit: got %d want %d", f.Footer.TotalValueOfDebit, expected.TotalValueOfDebit))
