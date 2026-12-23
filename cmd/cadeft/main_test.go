@@ -227,3 +227,30 @@ func TestRunBuildValidateWithoutFooterInJSON(t *testing.T) {
 	require.NoError(t, run([]string{"-mode", "build", "-validate", "-file", path}, strings.NewReader(""), &out, &bytes.Buffer{}))
 	require.Contains(t, out.String(), "Z")
 }
+
+func TestRunParseRejectsUnknownRecordTypeAndHeaderOnlyFile(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "sample_files", "CO14821.txt"))
+	require.NoError(t, err)
+	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+	require.Equal(t, "C", lines[1][:1])
+
+	unknown := append([]string(nil), lines...)
+	unknown[1] = "X" + unknown[1][1:]
+	headerOnly := lines[0] + "\n"
+
+	for name, contents := range map[string]string{
+		"unknown record type": strings.Join(unknown, "\n"),
+		"header only":         headerOnly,
+	} {
+		path := writeTemp(t, "case.eft", contents)
+		for _, args := range [][]string{
+			{"-mode", "parse", "-file", path},
+			{"-mode", "parse", "-validate", "-file", path},
+		} {
+			var out bytes.Buffer
+			err := run(args, strings.NewReader(""), &out, &bytes.Buffer{})
+			require.Error(t, err, "%s %v", name, args)
+			require.Empty(t, out.String(), name)
+		}
+	}
+}
