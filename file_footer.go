@@ -10,10 +10,16 @@ import (
 // When building a file unless you really need to add a custom FileFooter allow the library to generate it for you via File.Create()
 type FileFooter struct {
 	RecordHeader
-	TotalValueOfDebit    int64 `json:"total_value_debit"`
-	TotalCountOfDebit    int64 `json:"total_count_debit"`
-	TotalValueOfCredit   int64 `json:"total_value_credit"`
-	TotalCountOfCredit   int64 `json:"total_count_credit"`
+	TotalValueOfDebit  int64 `json:"total_value_debit"`
+	TotalCountOfDebit  int64 `json:"total_count_debit"`
+	TotalValueOfCredit int64 `json:"total_value_credit"`
+	TotalCountOfCredit int64 `json:"total_count_credit"`
+	// The JSON keys of the E and F totals do not match the record types.
+	// TotalValueOfERecords and TotalCountOfERecords are the totals of the E records (credit reversals),
+	// but their JSON keys are "total_value_reverse_debit" and "total_count_reverse_debit".
+	// TotalValueOfFRecords and TotalCountOfFRecords are the totals of the F records (debit reversals),
+	// but their JSON keys are "total_value_reverse_credit" and "total_count_reverse_credit".
+	// The keys stay unchanged, because a rename is a breaking change for JSON users.
 	TotalValueOfERecords int64 `json:"total_value_reverse_debit"`
 	TotalCountOfERecords int64 `json:"total_count_reverse_debit"`
 	TotalValueOfFRecords int64 `json:"total_value_reverse_credit"`

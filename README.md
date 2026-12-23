@@ -49,7 +49,18 @@ These rules come from the library validation tags and constructors. The full fie
 - **Amount:** an integer with no decimal point, written as 10 digits. Standard 005 expresses amounts in cents (420 is $4.20).
 - **Institution ID:** up to 9 numeric digits. **Account number:** up to 12 characters. **Item trace number:** up to 22 numeric digits.
 
-`File.Create()` writes a footer from the transactions when you do not set `File.Footer`. `Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
+`File.Create()` writes a footer from the transactions when you do not set `File.Footer`.
+
+`File.Create()` writes the transaction records in a fixed order by record type: D, C, E, F, I, J. Within one record type, the transactions keep the order of `File.Txns`. `File.Create()` separates the records with a line feed (LF), also when the file was read with CRLF line endings. It pads each record with blanks to 1464 characters. Thus, a file that you read and write again can differ from the original file in the record order, the line endings and the padding.
+
+The JSON keys of the footer totals for the E and F records do not match the record types:
+
+| Field | Record type | JSON key |
+| --- | --- | --- |
+| `TotalValueOfERecords` | E (credit reversal) | `total_value_reverse_debit` |
+| `TotalCountOfERecords` | E (credit reversal) | `total_count_reverse_debit` |
+| `TotalValueOfFRecords` | F (debit reversal) | `total_value_reverse_credit` |
+| `TotalCountOfFRecords` | F (debit reversal) | `total_count_reverse_credit` | `Reader.ReadFile()` parses the header, transactions and footer, but it does not compare footer totals to the transactions. Call `File.Validate()` to check field rules and footer totals.
 
 `NewTransaction` can also build return and reversal records (`I`, `J`, `E`, `F`) when you pass the matching `RecordType` and an original item trace number. Optional fields use `cadeft.WithCrossRefNo`, `WithUserID`, `WithSundryInfo`, `WithSettlementCode`, `WithStoredTransactionType` and `WithInvalidDataElementID`. The header accepts `cadeft.WithDirectClearerCommunicationArea`.
 
