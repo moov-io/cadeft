@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Return the error "file header is missing" from `File.Validate()` when the file has no header. Before, `Validate()` stopped with a nil-pointer panic. The CLI `-validate` flag stopped with a panic on an empty file, on input that is not EFT data, and on `-mode build` with `{}`.
+- Return an error from `Reader.ReadFile()` when the input has no A header record, and return the read error from the scanner. Before, the CLI `-mode parse` printed `{}` and exited with 0 for an empty file, for input that is not EFT data, and for a directory.
+- Return an error from the CLI when the command line has an extra positional argument.
+- Correct two typos in `file.go` and two README sentences about `Reader` and the build commands.
+
 - Make the CLI `-validate` flag apply in parse mode, and return an error when `-mode build` is used without `-file`.
 - Fix the `-validate` flag help typo ("valdidation").
 - Fix the README write, stream and concurrency examples so they compile and validate.

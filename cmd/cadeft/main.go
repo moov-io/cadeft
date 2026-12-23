@@ -34,6 +34,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+
 	if mode != "parse" && mode != "build" {
 		return fmt.Errorf("invalid mode flag value, can only use parse or build")
 	}
@@ -99,9 +103,6 @@ func parseFile(fileName string, stdin io.Reader) (cadeft.File, error) {
 	raw, err := io.ReadAll(stdin)
 	if err != nil {
 		return cadeft.File{}, err
-	}
-	if len(raw) == 0 {
-		return cadeft.File{}, nil
 	}
 	eftFile, err := cadeft.NewReader(strings.NewReader(string(raw))).ReadFile()
 	if err != nil {

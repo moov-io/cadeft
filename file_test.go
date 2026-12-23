@@ -388,3 +388,17 @@ func TestCreateFileWithFrenchNames(t *testing.T) {
 	// a value longer than its field is cut to the field's number of characters
 	require.Equal(t, "SOCIÉTÉ DES ALCOOLS DU QUÉBEC ", abreviateStringToLength("SOCIÉTÉ DES ALCOOLS DU QUÉBEC INC", 30))
 }
+
+func TestValidateMissingHeader(t *testing.T) {
+	var f File
+	err := f.Validate()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file header is missing")
+
+	// A file with transactions but no header must also return an error.
+	f = newDebitFile(t, 1000)
+	f.Header = nil
+	err = f.Validate()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file header is missing")
+}
