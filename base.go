@@ -1,14 +1,17 @@
 package cadeft
 
 // BaseTxn represents the common fields of every Transaction record D, C, E, F, I and J
+//
+// The originator's short name and long name are both required in C, D, E and F records.
+// I and J records need only one of them (Standard 005, Section D, Appendix 2).
 type BaseTxn struct {
 	TxnType               TransactionType `json:"txn_type" validate:"required,numeric,max=3"`
 	Amount                int64           `json:"amount" validate:"required,max=9999999999"`
 	ItemTraceNo           string          `json:"item_trace_no" validate:"eft_num,max=22"`
 	InstitutionID         string          `json:"institution_id" validate:"required,eft_num,max=9"`
 	StoredTransactionType TransactionType `json:"stored_txn_type" validate:"eft_num,max=3"`
-	OriginatorShortName   string          `json:"short_name" validate:"max=15"`
-	OriginatorLongName    string          `json:"long_name" validate:"required,max=30"`
+	OriginatorShortName   string          `json:"short_name" validate:"required_unless=RecordType I RecordType J,required_without=OriginatorLongName,max=15"`
+	OriginatorLongName    string          `json:"long_name" validate:"required_unless=RecordType I RecordType J,max=30"`
 	UserID                string          `json:"user_id" validate:"eft_alpha,max=10"`
 	CrossRefNo            string          `json:"cross_ref_no" validate:"eft_alpha,max=19"`
 	SundryInfo            string          `json:"sundry_info" validate:"eft_alpha,max=15"`
