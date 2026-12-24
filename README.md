@@ -48,6 +48,7 @@ These rules come from the library validation tags and constructors. The full fie
 - **Transaction type:** a 3-digit numeric code from Standard 005 (`TxnType`). The library accepts any 3-digit value and does not list the codes. The examples use `"450"`.
 - **Amount:** an integer with no decimal point, written as 10 digits. Standard 005 expresses amounts in cents (420 is $4.20).
 - **Institution ID:** up to 9 numeric digits. **Account number:** up to 12 characters. **Item trace number:** up to 22 numeric digits.
+- **Originator's short name and long name:** up to 15 and up to 30 characters. C, D, E and F records need both names. I and J records need at least one of them.
 
 `File.Create()` writes a footer from the transactions when you do not set `File.Footer`.
 
