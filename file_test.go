@@ -516,3 +516,18 @@ func TestCreateAndValidateRejectNilTransaction(t *testing.T) {
 		require.Contains(t, err.Error(), "transaction[1] is nil")
 	})
 }
+
+func TestCreateAndValidateRejectTypedNilTransaction(t *testing.T) {
+	f := newDebitFile(t, 1000)
+	f.Txns = append(f.Txns, (*Debit)(nil))
+	require.NotPanics(t, func() {
+		_, err := f.Create()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+	require.NotPanics(t, func() {
+		err := f.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+}

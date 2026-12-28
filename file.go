@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -171,6 +172,16 @@ func (f File) GetAllCreditReturns() []CreditReturn {
 	return txns
 }
 
+// isNilTransaction reports whether t is nil or holds a nil pointer, such as
+// (*Debit)(nil). Calling methods on a typed nil pointer would panic.
+func isNilTransaction(t Transaction) bool {
+	if t == nil {
+		return true
+	}
+	v := reflect.ValueOf(t)
+	return v.Kind() == reflect.Pointer && v.IsNil()
+}
+
 func (f File) buildTransactions(recordHeader RecordHeader, currentLine *int) (string, error) {
 	recTypeToTxs := map[RecordType][]Transaction{
 		DebitRecord:         make([]Transaction, 0),
@@ -181,7 +192,7 @@ func (f File) buildTransactions(recordHeader RecordHeader, currentLine *int) (st
 		ReturnDebitRecord:   make([]Transaction, 0),
 	}
 	for idx, t := range f.Txns {
-		if t == nil {
+		if isNilTransaction(t) {
 			return "", fmt.Errorf("transaction[%d] is nil", idx)
 		}
 		switch t.GetType() {
@@ -288,7 +299,7 @@ func (f File) Validate() error {
 	}
 	hasNilTxn := false
 	for i, t := range f.Txns {
-		if t == nil {
+		if isNilTransaction(t) {
 			hasNilTxn = true
 			err = multierror.Append(err, fmt.Errorf("transaction[%d] is nil", i))
 			continue
