@@ -7,6 +7,8 @@
 - Write the transaction records in a fixed order by record type (D, C, E, F, I, J) in `File.Create()`. Before, the order of the record type groups changed between runs.
 - Document the record order, the LF line endings and the 1464-character padding that `File.Create()` writes.
 - Document the JSON keys of the footer totals for the E and F records. The keys do not match the record types.
+- **Breaking:** Return an error from `Validate()` when a C, D, E or F record has no originator's short name. Before, only the long name was required. Standard 005 requires both names in these records.
+- Accept an I or J record that has only the originator's short name in `Validate()`. Standard 005 requires one of the two names in these records.
 
 ## v1.2.3 (Released 2026-12-22)
 
