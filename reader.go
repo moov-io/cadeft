@@ -36,6 +36,9 @@ func (r *Reader) ReadFile() (File, error) {
 			continue
 		}
 		recordType := string([]rune(line)[:1])
+		if r.File.Footer != nil {
+			return File{}, fmt.Errorf("unexpected record after the file footer: %s", recordType)
+		}
 		if recordType == string(HeaderRecord) {
 			if err := r.parseARecord(line); err != nil {
 				return File{}, fmt.Errorf("failed to parse header: %w", err)

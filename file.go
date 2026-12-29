@@ -101,6 +101,13 @@ func (f *File) Create() (string, error) {
 
 	// if the user provides a footer use that otherwise create a new one
 	if f.Footer != nil {
+		f.Footer.RecordType = FooterRecord
+		if f.Footer.OriginatorID == "" {
+			f.Footer.OriginatorID = f.Header.OriginatorID
+		}
+		if f.Footer.FileCreationNum == 0 {
+			f.Footer.FileCreationNum = f.Header.FileCreationNum
+		}
 		f.Footer.recordCount = int64(currentLine)
 		serializedFooter, err := f.Footer.Build()
 		if err != nil {

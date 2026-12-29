@@ -531,3 +531,73 @@ func TestCreateAndValidateRejectTypedNilTransaction(t *testing.T) {
 		require.Contains(t, err.Error(), "transaction[1] is nil")
 	})
 }
+
+func footerTestSample(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	return strings.TrimSpace(strings.ReplaceAll(string(raw), "\r\n", "\n"))
+}
+
+func TestCreateCompletesSuppliedFooter(t *testing.T) {
+	sample := footerTestSample(t)
+	f, err := NewReader(strings.NewReader(sample)).ReadFile()
+	require.NoError(t, err)
+
+	f.Footer = NewFileFooter(RecordHeader{}, f.Txns)
+	require.NoError(t, f.Validate())
+	out, err := f.Create()
+	require.NoError(t, err)
+	lines := strings.Split(out, "\n")
+	require.True(t, strings.HasPrefix(lines[len(lines)-1], "Z"))
+
+	again, err := NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	require.NotNil(t, again.Footer)
+	require.Len(t, again.Txns, len(f.Txns))
+	require.Equal(t, FooterRecord, again.Footer.RecordType)
+	require.Equal(t, f.Header.OriginatorID, again.Footer.OriginatorID)
+	require.Equal(t, f.Header.FileCreationNum, again.Footer.FileCreationNum)
+
+	// Explicit footer values are preserved.
+	f.Footer.RecordType = HeaderRecord
+	f.Footer.OriginatorID = "0000000999"
+	f.Footer.FileCreationNum = f.Header.FileCreationNum + 1
+	out, err = f.Create()
+	require.NoError(t, err)
+	again, err = NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	require.Equal(t, FooterRecord, again.Footer.RecordType)
+	require.Equal(t, "0000000999", again.Footer.OriginatorID)
+	require.Equal(t, f.Header.FileCreationNum+1, again.Footer.FileCreationNum)
+}
+
+func TestReadFileRejectsRecordsAfterFooter(t *testing.T) {
+	sample := footerTestSample(t)
+	lines := strings.Split(sample, "\n")
+	require.Len(t, lines, 4)
+
+	for _, tt := range []struct {
+		name  string
+		extra string
+	}{
+		{name: "truncated second file", extra: lines[0] + "\n" + lines[1]},
+		{name: "header", extra: lines[0]},
+		{name: "transaction", extra: lines[1]},
+		{name: "duplicate footer", extra: lines[3]},
+		{name: "unknown record", extra: "X"},
+		{name: "complete second file", extra: sample},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewReader(strings.NewReader(sample + "\n" + tt.extra)).ReadFile()
+			require.ErrorContains(t, err, "unexpected record after the file footer")
+		})
+	}
+
+	t.Run("trailing filler", func(t *testing.T) {
+		crlf := strings.ReplaceAll(sample, "\n", "\r\n")
+		f, err := NewReader(strings.NewReader(crlf + "\r\n\r\n    \r\n")).ReadFile()
+		require.NoError(t, err)
+		require.NotNil(t, f.Footer)
+	})
+}
