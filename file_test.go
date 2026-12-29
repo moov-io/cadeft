@@ -3,6 +3,8 @@ package cadeft
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -445,4 +447,157 @@ func TestCreateWritesRecordTypesInFixedOrder(t *testing.T) {
 	require.Len(t, debits, 2)
 	require.Equal(t, int64(1000), debits[0].GetAmount())
 	require.Equal(t, int64(2000), debits[1].GetAmount())
+}
+
+func TestHeaderOnlyFileIsRejected(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	parsed, err := NewReader(f).ReadFile()
+	require.NoError(t, err)
+
+	// A header-only file has no footer, and ReadFile rejects it.
+	header, err := parsed.Header.buildHeader(1)
+	require.NoError(t, err)
+	_, err = NewReader(strings.NewReader(header)).ReadFile()
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "file footer is missing")
+}
+
+func TestReadFileSkipsLinesOfBlanks(t *testing.T) {
+	f, err := os.Open("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	defer f.Close()
+	raw, err := io.ReadAll(f)
+	require.NoError(t, err)
+	in := string(raw) + "\r\n" + strings.Repeat(" ", maxLineLength) + "\r\n"
+	parsed, err := NewReader(strings.NewReader(in)).ReadFile()
+	require.NoError(t, err)
+	require.Len(t, parsed.Txns, 11)
+}
+
+func TestUnmarshalJSONRejectsUnknownTransactionType(t *testing.T) {
+	for _, typ := range []string{"X", "c", "A", ""} {
+		var txns Transactions
+		err := json.Unmarshal([]byte(fmt.Sprintf(`[{"type":%q,"amount":100}]`, typ)), &txns)
+		require.Error(t, err, "type %q", typ)
+		require.Contains(t, err.Error(), "unrecognized transaction type")
+		require.Empty(t, txns)
+	}
+}
+
+func TestCreateAndValidateRejectNilTransaction(t *testing.T) {
+	date := time.Now()
+	txn := NewTransaction("X", "450", 100, &date, "123456789", "1234", "12345", "short", "name", "long", "123456789", "111", "222")
+	require.Nil(t, txn, "NewTransaction returns nil for an unknown record type")
+
+	f := newDebitFile(t, 1000)
+	f.Txns = append(f.Txns, txn)
+	require.NotPanics(t, func() {
+		_, err := f.Create()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+	require.NotPanics(t, func() {
+		err := f.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+
+	// The same check applies when the file has a footer.
+	g := newDebitFile(t, 1000)
+	_, err := g.Create()
+	require.NoError(t, err)
+	require.NotNil(t, g.Footer)
+	g.Txns = append(g.Txns, nil)
+	require.NotPanics(t, func() {
+		err := g.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+}
+
+func TestCreateAndValidateRejectTypedNilTransaction(t *testing.T) {
+	f := newDebitFile(t, 1000)
+	f.Txns = append(f.Txns, (*Debit)(nil))
+	require.NotPanics(t, func() {
+		_, err := f.Create()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+	require.NotPanics(t, func() {
+		err := f.Validate()
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "transaction[1] is nil")
+	})
+}
+
+func footerTestSample(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("sample_files/CO14821.txt")
+	require.NoError(t, err)
+	return strings.TrimSpace(strings.ReplaceAll(string(raw), "\r\n", "\n"))
+}
+
+func TestCreateCompletesSuppliedFooter(t *testing.T) {
+	sample := footerTestSample(t)
+	f, err := NewReader(strings.NewReader(sample)).ReadFile()
+	require.NoError(t, err)
+
+	f.Footer = NewFileFooter(RecordHeader{}, f.Txns)
+	require.NoError(t, f.Validate())
+	out, err := f.Create()
+	require.NoError(t, err)
+	lines := strings.Split(out, "\n")
+	require.True(t, strings.HasPrefix(lines[len(lines)-1], "Z"))
+
+	again, err := NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	require.NotNil(t, again.Footer)
+	require.Len(t, again.Txns, len(f.Txns))
+	require.Equal(t, FooterRecord, again.Footer.RecordType)
+	require.Equal(t, f.Header.OriginatorID, again.Footer.OriginatorID)
+	require.Equal(t, f.Header.FileCreationNum, again.Footer.FileCreationNum)
+
+	// Explicit footer values are preserved.
+	f.Footer.RecordType = HeaderRecord
+	f.Footer.OriginatorID = "0000000999"
+	f.Footer.FileCreationNum = f.Header.FileCreationNum + 1
+	out, err = f.Create()
+	require.NoError(t, err)
+	again, err = NewReader(strings.NewReader(out)).ReadFile()
+	require.NoError(t, err)
+	require.Equal(t, FooterRecord, again.Footer.RecordType)
+	require.Equal(t, "0000000999", again.Footer.OriginatorID)
+	require.Equal(t, f.Header.FileCreationNum+1, again.Footer.FileCreationNum)
+}
+
+func TestReadFileRejectsRecordsAfterFooter(t *testing.T) {
+	sample := footerTestSample(t)
+	lines := strings.Split(sample, "\n")
+	require.Len(t, lines, 4)
+
+	for _, tt := range []struct {
+		name  string
+		extra string
+	}{
+		{name: "truncated second file", extra: lines[0] + "\n" + lines[1]},
+		{name: "header", extra: lines[0]},
+		{name: "transaction", extra: lines[1]},
+		{name: "duplicate footer", extra: lines[3]},
+		{name: "unknown record", extra: "X"},
+		{name: "complete second file", extra: sample},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewReader(strings.NewReader(sample + "\n" + tt.extra)).ReadFile()
+			require.ErrorContains(t, err, "unexpected record after the file footer")
+		})
+	}
+
+	t.Run("trailing filler", func(t *testing.T) {
+		crlf := strings.ReplaceAll(sample, "\n", "\r\n")
+		f, err := NewReader(strings.NewReader(crlf + "\r\n\r\n    \r\n")).ReadFile()
+		require.NoError(t, err)
+		require.NotNil(t, f.Footer)
+	})
 }

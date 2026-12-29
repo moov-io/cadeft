@@ -7,6 +7,12 @@
 - Write the transaction records in a fixed order by record type (D, C, E, F, I, J) in `File.Create()`. Before, the order of the record type groups changed between runs.
 - Document the record order, the LF line endings and the 1464-character padding that `File.Create()` writes.
 - Document the JSON keys of the footer totals for the E and F records. The keys do not match the record types.
+- **Breaking:** Return an error from `Reader.ReadFile()` when a line starts with a record type that is not `A`, `C`, `D`, `E`, `F`, `I`, `J` or `Z`. Before, `ReadFile()` skipped the line, so it dropped transactions without an error.
+- **Breaking:** Return an error from `Reader.ReadFile()` when the file has no Z footer record. Before, `ReadFile()` returned the file without a footer and without an error.
+- `Reader.ReadFile()` skips a line that contains only blanks. A header-only file is rejected, because it has no Z footer record.
+- `File.Validate()` does not require a footer. `File.Create()` writes the footer when `File.Footer` is nil, so a file that you build in memory has no footer before `Create()`.
+- **Breaking:** Return an error from `Transactions.UnmarshalJSON()` when a transaction `type` is not `C`, `D`, `E`, `F`, `I` or `J`. Before, the decoder dropped the transaction, so `-mode build` wrote a file without it.
+- Return an error from `File.Create()` and `File.Validate()` when a transaction is nil. Before, both stopped with a nil-pointer panic. `NewTransaction()` returns nil for a record type that is not a transaction record type.
 
 ## v1.2.3 (Released 2026-12-22)
 
